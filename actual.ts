@@ -4,8 +4,8 @@ import { buildTransactionsQuery, type TransactionOptions } from './transaction-q
 
 export const { sync, shutdown, getBudgetMonth } = api;
 
-export async function init({ serverURL, password, syncID }: ActualConfig) {
-  await api.init({ dataDir: './data', serverURL, password });
+export async function init({ serverURL, credential, syncID }: ActualConfig) {
+  await api.init({ dataDir: './data', serverURL, ...credential });
   await api.downloadBudget(syncID);
 }
 

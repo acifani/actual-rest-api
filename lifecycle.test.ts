@@ -3,6 +3,7 @@ import { get, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, mock, test } from 'node:test';
 import { q } from '@actual-app/api';
+import { loadConfig } from './config.ts';
 
 const api = {
   init: mock.fn(async () => {}),
@@ -15,6 +16,8 @@ mock.module('@actual-app/api', { exports: { q, ...api } });
 const { start } = await import('./index.ts');
 
 const syncIntervalMs = 1000;
+const serverURL = 'http://actual.invalid';
+const syncID = 'budget';
 
 function deferred() {
   let resolve!: () => void;
@@ -28,11 +31,16 @@ function deferred() {
 
 const servers: Server[] = [];
 
-async function startService() {
+async function startService(credentials: NodeJS.ProcessEnv = { ACTUAL_PASSWORD: 'password' }) {
+  const config = loadConfig({
+    ACTUAL_SERVER_URL: serverURL,
+    ACTUAL_BUDGET_SYNC_ID: syncID,
+    ACTUAL_REFRESH_INTERVAL_SECONDS: String(syncIntervalMs / 1000),
+    ...credentials,
+  });
   const service = await start({
+    ...config,
     port: 0,
-    syncIntervalMs,
-    actual: { serverURL: 'http://actual.invalid', password: 'password', syncID: 'budget' },
   });
   servers.push(service.server);
   return service;
@@ -61,6 +69,51 @@ afterEach(() => {
   }
   mock.timers.reset();
   mock.restoreAll();
+});
+
+for (const { name, env, credential } of [
+  { name: 'API key alone', env: { ACTUAL_API_KEY: 'key' }, credential: { sessionToken: 'key' } },
+  { name: 'password alone', env: { ACTUAL_PASSWORD: 'password' }, credential: { password: 'password' } },
+  {
+    name: 'API key alongside a password',
+    env: { ACTUAL_API_KEY: 'key', ACTUAL_PASSWORD: 'password' },
+    credential: { sessionToken: 'key' },
+  },
+  {
+    name: 'password alongside an empty API key',
+    env: { ACTUAL_API_KEY: '', ACTUAL_PASSWORD: 'password' },
+    credential: { password: 'password' },
+  },
+]) {
+  test(`startup initializes Actual with the ${name}`, async () => {
+    const service = await startService(env);
+    assert.deepEqual(api.init.mock.calls.map(call => call.arguments), [
+      [{ dataDir: './data', serverURL, ...credential }],
+    ]);
+    assert.deepEqual(api.downloadBudget.mock.calls.map(call => call.arguments), [[syncID]]);
+    await service.shutdown();
+  });
+}
+
+test('startup requires an Actual credential', async () => {
+  for (const env of [{}, { ACTUAL_API_KEY: '', ACTUAL_PASSWORD: '' }]) {
+    await assert.rejects(startService(env), { message: 'ACTUAL_API_KEY or ACTUAL_PASSWORD must be set' });
+  }
+  assert.equal(api.init.mock.callCount(), 0);
+  assert.equal(api.downloadBudget.mock.callCount(), 0);
+});
+
+test('startup propagates API key rejection without trying the password', async () => {
+  const failure = new Error('Authentication failed: invalid or expired session token');
+  api.init.mock.mockImplementationOnce(async () => { throw failure; });
+  await assert.rejects(
+    startService({ ACTUAL_API_KEY: 'key', ACTUAL_PASSWORD: 'password' }),
+    failure,
+  );
+  assert.deepEqual(api.init.mock.calls.map(call => call.arguments), [
+    [{ dataDir: './data', serverURL, sessionToken: 'key' }],
+  ]);
+  assert.equal(api.downloadBudget.mock.callCount(), 0);
 });
 
 test('startup opens the budget once and later ticks only sync', async () => {

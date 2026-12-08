@@ -12,14 +12,17 @@ pnpm start
 
 ### Environment Variables
 
-| Variable                          | Required | Default | Description                            |
-| --------------------------------- | -------- | ------- | -------------------------------------- |
-| `ACTUAL_SERVER_URL`               | Yes      | -       | URL of your Actual server              |
-| `ACTUAL_PASSWORD`                 | Yes      | -       | Password to access your Actual server  |
-| `ACTUAL_BUDGET_SYNC_ID`           | Yes      | -       | Sync ID of the budget to expose        |
-| `AUTH_TOKEN`                      | No       | -       | Token to protect the API (recommended) |
-| `PORT`                            | No       | `3000`  | Port to run the server on              |
-| `ACTUAL_REFRESH_INTERVAL_SECONDS` | No       | `60`    | How often to sync data from Actual     |
+| Variable                          | Required | Default | Description                               |
+| --------------------------------- | -------- | ------- | ----------------------------------------- |
+| `ACTUAL_SERVER_URL`               | Yes      | -       | URL of your Actual server                 |
+| `ACTUAL_API_KEY`                  | Yes\*    | -       | API key to connect to your Actual server  |
+| `ACTUAL_PASSWORD`                 | Yes\*    | -       | Password to connect to your Actual server |
+| `ACTUAL_BUDGET_SYNC_ID`           | Yes      | -       | Sync ID of the budget to expose           |
+| `AUTH_TOKEN`                      | No       | -       | Token to protect the API (recommended)    |
+| `PORT`                            | No       | `3000`  | Port to run the server on                 |
+| `ACTUAL_REFRESH_INTERVAL_SECONDS` | No       | `60`    | How often to sync data from Actual        |
+
+\*Either `ACTUAL_API_KEY` or `ACTUAL_PASSWORD` are required. When both are set, the service uses the API key.
 
 You can create an `.env` file (see `.env.example`) or export the variables to your shell.
 
@@ -29,7 +32,7 @@ node --env-file=.env index.ts
 
 # Or export them manually
 export ACTUAL_SERVER_URL=https://my-actual.server.dev/
-export ACTUAL_PASSWORD=mypassword
+export ACTUAL_API_KEY=your-actual-api-key
 export ACTUAL_BUDGET_SYNC_ID=xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
 node index.ts
 ```
@@ -42,7 +45,7 @@ A Docker image is available in the [Packages](https://github.com/acifani/actual-
 docker run -d \
   -p 3000:3000 \
   -e ACTUAL_SERVER_URL=https://my-actual.server.dev/ \
-  -e ACTUAL_PASSWORD=mypassword \
+  -e ACTUAL_API_KEY=your-actual-api-key \
   -e ACTUAL_BUDGET_SYNC_ID=xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx \
   -e AUTH_TOKEN=your-secret-token \
   ghcr.io/acifani/actual-rest-api:latest
