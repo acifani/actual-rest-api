@@ -11,21 +11,25 @@ export async function start(config: Config) {
 
   let inFlightSync: Promise<void> | undefined;
   const syncTimer = setInterval(() => {
-    inFlightSync ??= actual.sync()
+    inFlightSync ??= actual
+      .sync()
       .catch(error => console.error('Actual sync failed:', error))
-      .finally(() => { inFlightSync = undefined; });
+      .finally(() => {
+        inFlightSync = undefined;
+      });
   }, config.syncIntervalMs);
 
   let stopping: Promise<void> | undefined;
-  const shutdown = () => stopping ??= (async () => {
-    console.log('Shutting down');
-    clearInterval(syncTimer);
-    server.close();
-    await once(server, 'close');
-    await inFlightSync;
-    await actual.shutdown();
-    console.log('Shut down');
-  })();
+  const shutdown = () =>
+    (stopping ??= (async () => {
+      console.log('Shutting down');
+      clearInterval(syncTimer);
+      server.close();
+      await once(server, 'close');
+      await inFlightSync;
+      await actual.shutdown();
+      console.log('Shut down');
+    })());
 
   return { server, shutdown };
 }

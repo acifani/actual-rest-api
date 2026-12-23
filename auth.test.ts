@@ -14,14 +14,16 @@ let baseURL: string;
 before(async () => {
   const app = express();
   app.use(createAuth(token));
-  app.get('/', (req, res) => { res.sendStatus(200); });
+  app.get('/', (req, res) => {
+    res.sendStatus(200);
+  });
   app.use(errorHandler);
   server = app.listen(0, '127.0.0.1');
   await new Promise<void>(resolve => server.once('listening', resolve));
   baseURL = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
 after(async () => {
-  await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+  await new Promise<void>((resolve, reject) => server.close(error => (error ? reject(error) : resolve())));
 });
 
 async function status(query: string, authorization?: string) {

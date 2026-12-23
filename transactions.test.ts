@@ -6,11 +6,17 @@ import { q } from '@actual-app/api';
 import { buildTransactionsQuery, parseTransactionOptions } from './transaction-query.ts';
 
 let lastQuery: ReturnType<typeof q> | undefined;
-let rows: Record<string, unknown>[] = [{
-  id: 'transaction-1', date: '2026-01-01', amount: 1234,
-  'account.name': 'Checking', 'payee.name': 'Shop',
-  raw_synced_data: '{}', 'payee.favorite': true,
-}];
+let rows: Record<string, unknown>[] = [
+  {
+    id: 'transaction-1',
+    date: '2026-01-01',
+    amount: 1234,
+    'account.name': 'Checking',
+    'payee.name': 'Shop',
+    raw_synced_data: '{}',
+    'payee.favorite': true,
+  },
+];
 const accounts = [{ id: 'account-1', name: 'Checking' }];
 const actualCalls: string[] = [];
 mock.module('@actual-app/api', {
@@ -35,7 +41,7 @@ before(async () => {
   baseURL = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
 after(async () => {
-  await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+  await new Promise<void>((resolve, reject) => server.close(error => (error ? reject(error) : resolve())));
   mock.restoreAll();
 });
 
@@ -46,12 +52,33 @@ test('omitted options preserve the full query and response', async () => {
   assert.deepEqual(await response.json(), rows);
   // Assert the original public contract independently of the implementation list.
   assert.deepEqual(lastQuery!.serialize().selectExpressions, [
-    'id', 'is_parent', 'is_child', 'parent_id', 'account', 'category',
-    'amount', 'payee', 'notes', 'date', 'imported_id', 'error',
-    'imported_payee', 'starting_balance_flag', 'transfer_id', 'sort_order',
-    'cleared', 'reconciled', 'tombstone', 'schedule', 'account.closed',
-    'account.name', 'account.offbudget', 'category.name', 'category.is_income',
-    'payee.name', 'schedule.name',
+    'id',
+    'is_parent',
+    'is_child',
+    'parent_id',
+    'account',
+    'category',
+    'amount',
+    'payee',
+    'notes',
+    'date',
+    'imported_id',
+    'error',
+    'imported_payee',
+    'starting_balance_flag',
+    'transfer_id',
+    'sort_order',
+    'cleared',
+    'reconciled',
+    'tombstone',
+    'schedule',
+    'account.closed',
+    'account.name',
+    'account.offbudget',
+    'category.name',
+    'category.is_income',
+    'payee.name',
+    'schedule.name',
   ]);
   assert.deepEqual(lastQuery!.serialize().filterExpressions, []);
 });
@@ -64,16 +91,21 @@ test('date bounds and account filter combine without affecting later queries', (
     { date: { $lt: '2026-02-01' } },
   ]);
   assert.deepEqual(buildTransactionsQuery().serialize().filterExpressions, []);
-  assert.deepEqual(buildTransactionsQuery({ endDate: '2026-02-01' }).serialize().filterExpressions,
-    [{ date: { $lt: '2026-02-01' } }]);
-  assert.deepEqual(parseTransactionOptions({ startDate: '2024-02-29', fields: 'date, amount' }),
-    { startDate: '2024-02-29', fields: ['date', 'amount'] });
+  assert.deepEqual(buildTransactionsQuery({ endDate: '2026-02-01' }).serialize().filterExpressions, [
+    { date: { $lt: '2026-02-01' } },
+  ]);
+  assert.deepEqual(parseTransactionOptions({ startDate: '2024-02-29', fields: 'date, amount' }), {
+    startDate: '2024-02-29',
+    fields: ['date', 'amount'],
+  });
   assert.throws(() => parseTransactionOptions({ startDate: { x: '2026-01-01' } }), /valid date/);
 });
 
 test('both endpoints select JSON fields in order and omit automatic id', async () => {
   for (const path of ['/transactions', '/accounts/account-1/transactions']) {
-    const response = await fetch(`${baseURL}${path}?startDate=2026-01-01&endDate=2027-01-01&fields=amount,date`);
+    const response = await fetch(
+      `${baseURL}${path}?startDate=2026-01-01&endDate=2027-01-01&fields=amount,date`,
+    );
     assert.equal(response.status, 200);
     const data = await response.json();
     assert.deepEqual(data, [{ amount: 1234, date: '2026-01-01' }]);
@@ -109,17 +141,27 @@ test('explicit fields outside the default list are passed to Actual on both endp
 test('invalid parameters return 400 before querying Actual on both endpoints', async () => {
   for (const path of ['/transactions', '/accounts/account-1/transactions']) {
     for (const query of [
-      'startDate=2026-02-29', 'endDate=2026-04-31', 'startDate=2026-1-01',
-      'startDate=', 'startDate=bad', 'startDate=2026-01-01&startDate=2026-02-01',
+      'startDate=2026-02-29',
+      'endDate=2026-04-31',
+      'startDate=2026-1-01',
+      'startDate=',
+      'startDate=bad',
+      'startDate=2026-01-01&startDate=2026-02-01',
       'startDate=2026-02-01&endDate=2026-01-01',
-      'startDate=2026-01-01&endDate=2026-01-01', 'fields=', 'fields=amount,',
-      'fields=*', 'fields=account.*', 'fields=account..name', 'fields=$sum',
-      'fields=amount,amount', 'fields=date&fields=amount',
+      'startDate=2026-01-01&endDate=2026-01-01',
+      'fields=',
+      'fields=amount,',
+      'fields=*',
+      'fields=account.*',
+      'fields=account..name',
+      'fields=$sum',
+      'fields=amount,amount',
+      'fields=date&fields=amount',
     ]) {
       lastQuery = undefined;
       const response = await fetch(`${baseURL}${path}?${query}`);
       assert.equal(response.status, 400, `${path}?${query}`);
-      const body = await response.json() as { error: string };
+      const body = (await response.json()) as { error: string };
       assert.equal(typeof body.error, 'string');
       assert.equal(lastQuery, undefined);
     }
@@ -127,10 +169,22 @@ test('invalid parameters return 400 before querying Actual on both endpoints', a
 });
 
 test('CSV quotes only cells that need it and leaves null and undefined empty', async () => {
-  rows = [{ note: 'say "hi"', payee: 'Shop, Inc.', memo: 'line\nbreak', crlf: 'a\r\nb', empty: null, missing: undefined, plain: 'x' }];
+  rows = [
+    {
+      note: 'say "hi"',
+      payee: 'Shop, Inc.',
+      memo: 'line\nbreak',
+      crlf: 'a\r\nb',
+      empty: null,
+      missing: undefined,
+      plain: 'x',
+    },
+  ];
   const response = await fetch(`${baseURL}/transactions?format=csv`);
-  assert.equal(await response.text(),
-    'note,payee,memo,crlf,empty,missing,plain\n"say ""hi""","Shop, Inc.","line\nbreak","a\r\nb",,,x\n');
+  assert.equal(
+    await response.text(),
+    'note,payee,memo,crlf,empty,missing,plain\n"say ""hi""","Shop, Inc.","line\nbreak","a\r\nb",,,x\n',
+  );
 });
 
 test('CSV writes object values as escaped JSON', async () => {
@@ -140,20 +194,29 @@ test('CSV writes object values as escaped JSON', async () => {
 });
 
 test('CSV takes cells by column name when rows list keys in different orders', async () => {
-  rows = [{ date: '2026-01-01', amount: 1 }, { amount: 2, date: '2026-01-02' }];
+  rows = [
+    { date: '2026-01-01', amount: 1 },
+    { amount: 2, date: '2026-01-02' },
+  ];
   const response = await fetch(`${baseURL}/transactions?format=csv`);
   assert.equal(await response.text(), 'date,amount\n2026-01-01,1\n2026-01-02,2\n');
 });
 
 test('unknown formats return 400 before querying Actual', async () => {
-  const paths = ['/accounts', '/accounts/account-1', '/accounts/account-1/transactions', '/transactions', '/budget/2026-01'];
+  const paths = [
+    '/accounts',
+    '/accounts/account-1',
+    '/accounts/account-1/transactions',
+    '/transactions',
+    '/budget/2026-01',
+  ];
   for (const path of paths) {
     for (const format of ['xml', 'CSV', '', 'csv&format=json']) {
       actualCalls.length = 0;
       lastQuery = undefined;
       const response = await fetch(`${baseURL}${path}?format=${format}`);
       assert.equal(response.status, 400, `${path}?format=${format}`);
-      assert.equal(typeof (await response.json() as { error: string }).error, 'string');
+      assert.equal(typeof ((await response.json()) as { error: string }).error, 'string');
       assert.deepEqual(actualCalls, []);
       assert.equal(lastQuery, undefined);
     }
@@ -166,7 +229,7 @@ test('CSV on /budget/:month returns 400 before querying Actual', async () => {
   actualCalls.length = 0;
   const response = await fetch(`${baseURL}/budget/2026-01?format=csv`);
   assert.equal(response.status, 400);
-  assert.equal(typeof (await response.json() as { error: string }).error, 'string');
+  assert.equal(typeof ((await response.json()) as { error: string }).error, 'string');
   assert.deepEqual(actualCalls, []);
   assert.deepEqual(await (await fetch(`${baseURL}/budget/2026-01`)).json(), { month: '2026-01' });
 });
@@ -175,7 +238,7 @@ test('an unknown account returns 404 in JSON and CSV', async () => {
   for (const query of ['', '?format=json', '?format=csv']) {
     const response = await fetch(`${baseURL}/accounts/unknown${query}`);
     assert.equal(response.status, 404, query);
-    assert.equal(typeof (await response.json() as { error: string }).error, 'string');
+    assert.equal(typeof ((await response.json()) as { error: string }).error, 'string');
   }
   const known = await fetch(`${baseURL}/accounts/account-1?format=csv`);
   assert.equal(known.status, 200);

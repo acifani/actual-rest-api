@@ -87,10 +87,14 @@ for (const { name, env, credential } of [
 ]) {
   test(`startup initializes Actual with the ${name}`, async () => {
     const service = await startService(env);
-    assert.deepEqual(api.init.mock.calls.map(call => call.arguments), [
-      [{ dataDir: './data', serverURL, ...credential }],
-    ]);
-    assert.deepEqual(api.downloadBudget.mock.calls.map(call => call.arguments), [[syncID]]);
+    assert.deepEqual(
+      api.init.mock.calls.map(call => call.arguments),
+      [[{ dataDir: './data', serverURL, ...credential }]],
+    );
+    assert.deepEqual(
+      api.downloadBudget.mock.calls.map(call => call.arguments),
+      [[syncID]],
+    );
     await service.shutdown();
   });
 }
@@ -105,14 +109,14 @@ test('startup requires an Actual credential', async () => {
 
 test('startup propagates API key rejection without trying the password', async () => {
   const failure = new Error('Authentication failed: invalid or expired session token');
-  api.init.mock.mockImplementationOnce(async () => { throw failure; });
-  await assert.rejects(
-    startService({ ACTUAL_API_KEY: 'key', ACTUAL_PASSWORD: 'password' }),
-    failure,
+  api.init.mock.mockImplementationOnce(async () => {
+    throw failure;
+  });
+  await assert.rejects(startService({ ACTUAL_API_KEY: 'key', ACTUAL_PASSWORD: 'password' }), failure);
+  assert.deepEqual(
+    api.init.mock.calls.map(call => call.arguments),
+    [[{ dataDir: './data', serverURL, sessionToken: 'key' }]],
   );
-  assert.deepEqual(api.init.mock.calls.map(call => call.arguments), [
-    [{ dataDir: './data', serverURL, sessionToken: 'key' }],
-  ]);
   assert.equal(api.downloadBudget.mock.callCount(), 0);
 });
 
